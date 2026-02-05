@@ -3,45 +3,71 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Fake Crypto Wallet (Demo)</title>
+  <title>Fake Crypto Wallet — Demo</title>
+
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="container">
-    <h1>Fake Crypto Wallet (Demo)</h1>
-    <p class="lead">Simulated balances + real-time prices (CoinGecko)</p>
-
-    <div id="wallet">
-      <table class="wallet-table" aria-describedby="wallet-desc">
-        <caption id="wallet-desc" class="sr-only">Simulated assets, balances, prices and USD values</caption>
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th>Balance</th>
-            <th>Price (USD)</th>
-            <th>Value (USD)</th>
-          </tr>
-        </thead>
-        <tbody id="assets-body">
-          <!-- rows inserted by script -->
-        </tbody>
-      </table>
-
-      <div class="controls">
-        <div class="left">
-          <button id="refresh-btn" class="btn">Refresh Now</button>
-          <button id="reset-btn" class="btn btn-secondary">Reset Balances</button>
-        </div>
-        <div class="right total">
-          <label>Total:</label>
-          <div id="total-value" class="big-value">$0.00</div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">FW</div>
+        <div class="brand-text">
+          <div class="brand-name">FakeWallet</div>
+          <div class="brand-sub">Demo</div>
         </div>
       </div>
 
-      <div id="status" class="status">Ready</div>
-      <small class="note">Prices from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. This is a demo — balances are simulated.</small>
-    </div>
-  </main>
+      <nav class="nav">
+        <a class="nav-item active" href="#" aria-current="page">Portfolio</a>
+        <a class="nav-item" href="#">Markets</a>
+        <a class="nav-item" href="#">Settings</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <small>Demo — Prices: CoinGecko</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="search">
+          <input id="search" placeholder="Search asset, e.g. Bitcoin" />
+        </div>
+        <div class="top-actions">
+          <button id="refresh-btn" class="btn ghost">Refresh</button>
+          <button id="reset-btn" class="btn ghost">Reset</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="summary">
+          <div>
+            <div class="summary-title">Total Portfolio</div>
+            <div id="total-value" class="summary-value">$0.00</div>
+            <div id="summary-note" class="summary-note">Last updated: —</div>
+          </div>
+          <div class="summary-actions">
+            <button id="recompute-btn" class="btn primary">Recompute</button>
+          </div>
+        </div>
+
+        <h2 class="section-heading">Holdings</h2>
+
+        <div id="assets-grid" class="assets-grid" aria-live="polite">
+          <!-- asset cards injected by script.js -->
+        </div>
+
+        <footer class="footer">
+          <small>This is a demo. Do not use real keys or secrets.</small>
+        </footer>
+      </section>
+    </main>
+  </div>
 
   <script src="script.js"></script>
 </body>
