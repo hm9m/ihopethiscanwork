@@ -1,31 +1,27 @@
-// Fake Crypto Wallet — client-side (no server)
-// Uses CoinGecko public API to fetch prices
-// Stores simulated balances in localStorage
+// Modern Fake Crypto Wallet (client-side)
+// Uses CoinGecko to fetch price + 24h change, stores balances in localStorage
 
 const COINS = [
-  { name: "Bitcoin", id: "bitcoin", symbol: "BTC", defaultBalance: 0.5 },
-  { name: "Ethereum", id: "ethereum", symbol: "ETH", defaultBalance: 2 },
-  { name: "Dogecoin", id: "dogecoin", symbol: "DOGE", defaultBalance: 1000 },
-  { name: "Litecoin", id: "litecoin", symbol: "LTC", defaultBalance: 10 }
+  { name: "Bitcoin", id: "bitcoin", symbol: "BTC", defaultBalance: 0.25 },
+  { name: "Ethereum", id: "ethereum", symbol: "ETH", defaultBalance: 1 },
+  { name: "Solana", id: "solana", symbol: "SOL", defaultBalance: 5 },
+  { name: "Dogecoin", id: "dogecoin", symbol: "DOGE", defaultBalance: 1000 }
 ];
 
-const REFRESH_MS = 60000; // 60s
+const REFRESH_MS = 60_000; // 60s
 
 const state = {
-  prices: {}, // id -> usd price
-  balances: {} // id -> number
+  prices: {}, // id -> {usd, change_24h}
+  balances: {}
 };
 
-const assetsBody = document.getElementById("assets-body");
+const assetsGrid = document.getElementById("assets-grid");
 const totalValueEl = document.getElementById("total-value");
-const statusEl = document.getElementById("status");
+const summaryNoteEl = document.getElementById("summary-note");
 const refreshBtn = document.getElementById("refresh-btn");
 const resetBtn = document.getElementById("reset-btn");
-
-function setStatus(text, isError = false) {
-  statusEl.textContent = text;
-  statusEl.classList.toggle("error", isError);
-}
+const recomputeBtn = document.getElementById("recompute-btn");
+const searchInput = document.getElementById("search");
 
 function loadBalances() {
   COINS.forEach(c => {
@@ -45,67 +41,129 @@ function formatUSD(v) {
   return v.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 }
 
-function buildTable() {
-  assetsBody.innerHTML = "";
-  COINS.forEach(coin => {
-    const tr = document.createElement("tr");
-    tr.dataset.coinId = coin.id;
+function createCard(coin) {
+  const id = coin.id;
+  const container = document.createElement("div");
+  container.className = "card";
+  container.dataset.coinId = id;
 
-    const tdName = document.createElement("td");
-    tdName.textContent = `${coin.name} (${coin.symbol})`;
-    tr.appendChild(tdName);
+  // top row: coin info + price/change
+  const topRow = document.createElement("div");
+  topRow.className = "row";
 
-    const tdBal = document.createElement("td");
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = "0";
-    input.step = "any";
-    input.className = "balance-input";
-    input.value = state.balances[coin.id] ?? coin.defaultBalance;
-    input.addEventListener("input", () => {
-      const v = parseFloat(input.value) || 0;
-      saveBalance(coin.id, v);
-      updateRowValue(coin.id);
-      computeTotal();
-    });
-    tdBal.appendChild(input);
-    tr.appendChild(tdBal);
+  const coinInfo = document.createElement("div");
+  coinInfo.className = "coin";
+  const avatar = document.createElement("div");
+  avatar.className = "coin-avatar";
+  avatar.textContent = coin.symbol.slice(0,3).toUpperCase();
+  const names = document.createElement("div");
+  const nameEl = document.createElement("div");
+  nameEl.className = "coin-name";
+  nameEl.textContent = coin.name;
+  const symbolEl = document.createElement("div");
+  symbolEl.className = "coin-symbol";
+  symbolEl.textContent = coin.symbol.toUpperCase();
+  names.appendChild(nameEl);
+  names.appendChild(symbolEl);
+  coinInfo.appendChild(avatar);
+  coinInfo.appendChild(names);
 
-    const tdPrice = document.createElement("td");
-    tdPrice.className = "price-cell";
-    tdPrice.textContent = "—";
-    tr.appendChild(tdPrice);
+  const priceInfo = document.createElement("div");
+  priceInfo.style.textAlign = "right";
+  const priceEl = document.createElement("div");
+  priceEl.className = "price";
+  priceEl.textContent = "—";
+  const changeEl = document.createElement("div");
+  changeEl.className = "change";
+  changeEl.textContent = "—";
+  priceInfo.appendChild(priceEl);
+  priceInfo.appendChild(changeEl);
 
-    const tdValue = document.createElement("td");
-    tdValue.className = "value-cell";
-    tdValue.textContent = "$0.00";
-    tr.appendChild(tdValue);
+  topRow.appendChild(coinInfo);
+  topRow.appendChild(priceInfo);
 
-    assetsBody.appendChild(tr);
+  // middle row: balance input
+  const midRow = document.createElement("div");
+  midRow.className = "row balance-row";
+  const balLabel = document.createElement("div");
+  balLabel.textContent = "Balance";
+  const balInput = document.createElement("input");
+  balInput.className = "balance-input";
+  balInput.type = "number";
+  balInput.min = "0";
+  balInput.step = "any";
+  balInput.value = state.balances[id] ?? coin.defaultBalance;
+  balInput.addEventListener("input", () => {
+    const v = parseFloat(balInput.value) || 0;
+    saveBalance(id, v);
+    updateCardValue(id);
+    computeTotal();
+  });
+
+  midRow.appendChild(balLabel);
+  midRow.appendChild(balInput);
+
+  // bottom row: value
+  const bottomRow = document.createElement("div");
+  bottomRow.className = "row";
+  const valueLabel = document.createElement("div");
+  valueLabel.textContent = "Value (USD)";
+  const valueEl = document.createElement("div");
+  valueEl.className = "value";
+  valueEl.textContent = "$0.00";
+
+  bottomRow.appendChild(valueLabel);
+  bottomRow.appendChild(valueEl);
+
+  container.appendChild(topRow);
+  container.appendChild(midRow);
+  container.appendChild(bottomRow);
+
+  // store references
+  container._priceEl = priceEl;
+  container._changeEl = changeEl;
+  container._balInput = balInput;
+  container._valueEl = valueEl;
+
+  return container;
+}
+
+function buildGrid(filter = "") {
+  assetsGrid.innerHTML = "";
+  const q = filter.trim().toLowerCase();
+  COINS.forEach(c => {
+    if (q && !(c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q))) return;
+    const card = createCard(c);
+    assetsGrid.appendChild(card);
   });
 }
 
-function updateRowPrice(id, priceUsd) {
-  const row = assetsBody.querySelector(`tr[data-coin-id="${id}"]`);
-  if (!row) return;
-  const priceCell = row.querySelector(".price-cell");
-  priceCell.textContent = priceUsd ? formatUSD(priceUsd) : "—";
+function updateCardPrice(id, priceUsd, change24h) {
+  const card = assetsGrid.querySelector(`.card[data-coin-id="${id}"]`);
+  if (!card) return;
+  card._priceEl.textContent = formatUSD(priceUsd);
+  const changeText = (typeof change24h === "number") ? `${change24h.toFixed(2)}%` : "—";
+  card._changeEl.textContent = changeText;
+  card._changeEl.classList.remove("up","down");
+  if (typeof change24h === "number") {
+    if (change24h >= 0) card._changeEl.classList.add("up");
+    else card._changeEl.classList.add("down");
+  }
 }
 
-function updateRowValue(id) {
-  const row = assetsBody.querySelector(`tr[data-coin-id="${id}"]`);
-  if (!row) return;
-  const valueCell = row.querySelector(".value-cell");
-  const price = state.prices[id] || 0;
+function updateCardValue(id) {
+  const card = assetsGrid.querySelector(`.card[data-coin-id="${id}"]`);
+  if (!card) return;
+  const price = state.prices[id] ? state.prices[id].usd : 0;
   const bal = parseFloat(state.balances[id]) || 0;
   const val = price * bal;
-  valueCell.textContent = formatUSD(val);
+  card._valueEl.textContent = formatUSD(val);
 }
 
 function computeTotal() {
   let total = 0;
   COINS.forEach(c => {
-    const price = state.prices[c.id] || 0;
+    const price = state.prices[c.id] ? state.prices[c.id].usd : 0;
     const bal = parseFloat(state.balances[c.id]) || 0;
     total += price * bal;
   });
@@ -114,24 +172,27 @@ function computeTotal() {
 
 async function fetchPrices() {
   try {
-    setStatus("Fetching prices...");
+    summaryNoteEl.textContent = "Updating prices...";
     const ids = COINS.map(c => c.id).join(",");
-    // CoinGecko simple price endpoint
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd`;
+    // include_24hr_change=true to get 24h change
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+
     COINS.forEach(c => {
       const p = data[c.id] && data[c.id].usd ? Number(data[c.id].usd) : 0;
-      state.prices[c.id] = p;
-      updateRowPrice(c.id, p);
-      updateRowValue(c.id);
+      const change = data[c.id] && typeof data[c.id].usd_24h_change === "number" ? Number(data[c.id].usd_24h_change) : null;
+      state.prices[c.id] = { usd: p, change_24h: change };
+      updateCardPrice(c.id, p, change);
+      updateCardValue(c.id);
     });
+
     computeTotal();
-    setStatus(`Last updated: ${new Date().toLocaleTimeString()}`);
+    summaryNoteEl.textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
   } catch (err) {
     console.error("fetchPrices error:", err);
-    setStatus("Error fetching prices (see console).", true);
+    summaryNoteEl.textContent = "Error fetching prices (see console).";
   }
 }
 
@@ -139,11 +200,11 @@ function resetBalances() {
   COINS.forEach(c => {
     saveBalance(c.id, c.defaultBalance);
   });
-  buildTable();
-  // update values with current prices
-  COINS.forEach(c => updateRowValue(c.id));
+  // rebuild grid so inputs reflect default values
+  buildGrid(searchInput.value);
+  COINS.forEach(c => updateCardValue(c.id));
   computeTotal();
-  setStatus("Balances reset");
+  summaryNoteEl.textContent = "Balances reset";
 }
 
 function startAutoRefresh() {
@@ -152,13 +213,16 @@ function startAutoRefresh() {
 
 function init() {
   loadBalances();
-  buildTable();
+  buildGrid();
   fetchPrices();
   startAutoRefresh();
+
   refreshBtn.addEventListener("click", fetchPrices);
   resetBtn.addEventListener("click", () => {
     if (confirm("Reset balances to defaults?")) resetBalances();
   });
+  recomputeBtn.addEventListener("click", computeTotal);
+  searchInput.addEventListener("input", () => buildGrid(searchInput.value));
 }
 
 init();
