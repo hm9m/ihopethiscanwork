@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fake Crypto Wallet (Demo)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Fake Crypto Wallet (Demo)</h1>
+    <p class="lead">Simulated balances + real-time prices (CoinGecko)</p>
+
+    <div id="wallet">
+      <table class="wallet-table" aria-describedby="wallet-desc">
+        <caption id="wallet-desc" class="sr-only">Simulated assets, balances, prices and USD values</caption>
+        <thead>
+          <tr>
+            <th>Asset</th>
+            <th>Balance</th>
+            <th>Price (USD)</th>
+            <th>Value (USD)</th>
+          </tr>
+        </thead>
+        <tbody id="assets-body">
+          <!-- rows inserted by script -->
+        </tbody>
+      </table>
+
+      <div class="controls">
+        <div class="left">
+          <button id="refresh-btn" class="btn">Refresh Now</button>
+          <button id="reset-btn" class="btn btn-secondary">Reset Balances</button>
+        </div>
+        <div class="right total">
+          <label>Total:</label>
+          <div id="total-value" class="big-value">$0.00</div>
+        </div>
+      </div>
+
+      <div id="status" class="status">Ready</div>
+      <small class="note">Prices from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. This is a demo — balances are simulated.</small>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
